@@ -1,4 +1,5 @@
 from datetime import datetime
+import enum
 
 
 class BaseEntity:
@@ -9,6 +10,35 @@ class BaseEntity:
     def __init__(self):
         self._id = id(self)
         self._created = datetime.now()
+
+class TaskStatus(enum.Enum):
+
+    "Класс для отображения статуса задачи"
+    
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class Balance(BaseEntity):
+
+    "Класс баланс пользователя"
+
+    def __init__(self, initial_balance=0):
+        super().__init__()
+        self.amount = initial_balance
+        self.history = []
+
+    def deposit(self, amount):
+        self.amount += amount
+        self.history.append(Transaction(self._id, amount))
+
+    def spend(self, amount):
+        if self.amount >= amount:
+            self.amount -= amount
+            self.history.append(Transaction(self._id, -amount))
+            return True
+        return False
 
 
 class User(BaseEntity):
@@ -24,7 +54,7 @@ class User(BaseEntity):
         self.username = username
         self.email = email
         self.password = password
-        self.balance = 0
+        self.balance = Balance()
         self._history = []
 
     def registration_user(self):
@@ -46,33 +76,38 @@ class User(BaseEntity):
         #Просмотр информации о пользователе, в том числе о балансе
         return f"""username: {self.username}
                     email: {self.email}
-                    balance: {self.balance}"""
+                    balance: {self.balance.amount}"""
 
     def add_balance(self, amount, admin):
         #Пополнение баланса через модерацию админом
         decision = admin.make_decision({"amount": amount})
         if decision["status"] == "approved":
-            self.balance += amount
-            transaction = Transaction(self.user_id, amount)
-            self._history.append(("balance_added", transaction))
+            self.balance.deposit(amount)
             return {"status": "success", "message": "Пополнение одобрено и проведено"}
         else:
             return {"status": "denied", "message": "Пополнение отклонено"}
             
     def create_task(self, description, model, cost, input_data):
         #Создание задачи для модели
-        if self.balance >= cost:
-            task = Task(description, model, cost)
-            response = task.execute(input_data)
-            if response["status"] == "success":
-                transaction = Transaction(self.user_id, cost)
-                self._history.append((task, transaction))
-                self.balance -= cost
-                return {"result": response["result"], "credit_cost": cost}
+        if self.balance.amount <= 0:
+            return {"error": "Отсутствуют средства на вашем балансе."}
+        task = Task(description, model, cost)
+        response = task.execute(input_data)
+        if response["status"] == "success":
+            if self.balance.spend(cost):
+                event = {
+                    "timestamp": datetime.now(),
+                    "description": description,
+                    "input_data": input_data,
+                    "result": response["result"],
+                    "cost": cost}
+                self._history.append(event)
+                return {"result": response["result"],
+                        "credit_cost": cost}
             else:
-                return {"error": "Ошибка выполнения задачи"}
+                return {"error": "Недостаточно средств на счёте"}
         else:
-            return {"error": "Недостаточно средств на счёте"}
+            return {"error": "Ошибка выполнения задачи"}
 
     def show_history(self):
         return self._history[:]
@@ -100,7 +135,7 @@ class Task(BaseEntity):
         self.description = description
         self.model = model
         self.cost = cost
-        self.status = 'processing'
+        self.status = TaskStatus.PROCESSING.value
         self.task_id = self._id
         
     def validate_input(self, input_data):
@@ -115,9 +150,12 @@ class Task(BaseEntity):
             #Получение ответа от модели
             response = self.model.predict(input_data)
             if response["status"] == "success":
-                self.status = "completed"
+                self.status = TaskStatus.COMPLETED.value
+            else:
+                self.status = TaskStatus.FAILED.value
+                return {"status": "failure", "message": "Ошибка предсказания"}
         else:
-           return {"status": "failure", "message": "Некорректные входные данные"}
+            return {"status": "failure", "message": "Некорректные входные данные"}
         return response
 
 
@@ -146,7 +184,7 @@ class Admin(BaseEntity):
         self._admin_id = self._id
     
     def show_history(self):
-        return self._history_add_balance
+        return self._history
 
     def make_decision(self, request):
         amount = request.get("amount", 0)
@@ -158,7 +196,7 @@ class Admin(BaseEntity):
     
     def add_to_history(self, user_id, amount):
         # Добавляем запись в историю пополнений
-        if user_id not in self._history_add_balance:
+        if user_id not in self._history:
             self._history[user_id] = []
         self._history[user_id].append(amount)
 
