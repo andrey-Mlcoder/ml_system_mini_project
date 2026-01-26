@@ -1,7 +1,7 @@
 services: 
   app:
     build: ./app/
-    image: ml-api:latest
+    image: ml-api:1.0
     container_name: ml-api
     restart: unless-stopped
     env_file:
@@ -41,7 +41,7 @@ services:
     networks:
       - ml-network
   database:
-    image: postgres:latest
+    image: postgres:18.1
     container_name: postgres
     volumes:
       - database:/var/lib/postgresql/data 
