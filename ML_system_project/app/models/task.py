@@ -1,13 +1,14 @@
-import enum
-from models.base import BaseEntity
-from typing import TYPE_CHECKING
+from enum import Enum
+from datetime import datetime
+from typing import TYPE_CHECKING, Optional, ClassVar, Dict
+from sqlmodel import SQLModel, Field, Relationship
 
 if TYPE_CHECKING:
     from models.model import ML_model
+    from models.user import User
 
 
-
-class TaskStatus(enum.Enum):
+class TaskStatus(Enum):
 
     "Класс для отображения статуса задачи"
     
@@ -16,36 +17,26 @@ class TaskStatus(enum.Enum):
     FAILED = "failed"
 
 
-class Task(BaseEntity):
+class Task(SQLModel, table=True):
 
     "Задача для предсказания модели"
-    
-    valid_images = {'Словарь с валидными данными'}
 
-    def __init__(self, description, model, cost):
-        super().__init__()
-        self.description = description
-        self.model = model
-        self.cost = cost
-        self.status = TaskStatus.PROCESSING.value
-        self.task_id = self._id
-        
-    def validate_input(self, input_data):
+    task_id: int = Field(default=None, primary_key=True)
+    description: Optional[str] = None
+    input_data: str
+    output_data: Optional[str] = None
+    cost: float
+    user_id: int = Field(foreign_key="user.user_id")
+    model_id: int = Field(foreign_key="ml_model.model_id")
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    user: Optional["User"] = Relationship(back_populates="tasks")
+    model: Optional["ML_model"] = Relationship(back_populates="tasks")
+    status: TaskStatus = TaskStatus.PROCESSING
+    
+    valid_images: ClassVar[Dict[str, str]] = {'key1': 'value1', 'key2': 'value2'}
+
+    def validate_input(self, input_data: str) -> bool:
         #Проверяем входные данные
-        if input_data in valid_images.keys():
+        if input_data in self.valid_images.keys():
             return True
         return False
-        
-    def execute(self, input_data):
-        #Передаем данные в модель
-        if self.validate_input(input_data):
-            #Получение ответа от модели
-            response = self.model.predict(input_data)
-            if response["status"] == "success":
-                self.status = TaskStatus.COMPLETED.value
-            else:
-                self.status = TaskStatus.FAILED.value
-                return {"status": "failure", "message": "Ошибка предсказания"}
-        else:
-            return {"status": "failure", "message": "Некорректные входные данные"}
-        return response

@@ -1,27 +1,16 @@
-from models.base import BaseEntity
-from typing import TYPE_CHECKING
+from sqlmodel import SQLModel, Field, Relationship
+from typing import Optional, List, TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from models.user import User
     from models.transaction import Transaction
 
 
-
-class Balance(BaseEntity):
+class Balance(SQLModel, table=True):
 
     "Класс баланс пользователя"
-
-    def __init__(self, initial_balance=0):
-        super().__init__()
-        self.amount = initial_balance
-        self.history = []
-
-    def deposit(self, amount):
-        self.amount += amount
-        self.history.append(Transaction(self._id, amount))
-
-    def spend(self, amount):
-        if self.amount >= amount:
-            self.amount -= amount
-            self.history.append(Transaction(self._id, -amount))
-            return True
-        return False
+    balance_id: int = Field(default=None, primary_key=True)
+    amount: float = Field(default=0.0)
+    user_id: int = Field(foreign_key='user.user_id')
+    transactions: List["Transaction"] = Relationship(back_populates="balance")
+    user: "User" = Relationship(back_populates="balance")

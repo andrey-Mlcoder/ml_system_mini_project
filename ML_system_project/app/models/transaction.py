@@ -1,17 +1,17 @@
-from models.base import BaseEntity
+from datetime import datetime
+from sqlmodel import SQLModel, Field, Relationship
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from models.transaction import Transaction
+    from models.balance import Balance
 
 
-
-class Transaction(BaseEntity):
+class Transaction(SQLModel, table=True):
     
     "Класс транзакций"
-    
-    def __init__(self, user_id, amount):
-        super().__init__()
-        self.user_id = user_id
-        self.amount = amount
-        self.transaction_id = self._id
+
+    transaction_id: int = Field(default=None, primary_key=True)
+    balance_id: int = Field(foreign_key='balance.balance_id')
+    amount: float
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    balance: "Balance" = Relationship(back_populates="transactions")

@@ -1,45 +1,35 @@
-from models.base import BaseEntity
-from typing import TYPE_CHECKING
+from datetime import datetime
+from sqlmodel import SQLModel, Field
+from typing import Optional
+import json
 
-if TYPE_CHECKING:
-    from models.user import User
-
-
-
-class Admin(BaseEntity):
+class Admin(SQLModel, table=True):
     
     "Класс Администратор"
-    
-   def __init__(self, username):
-        super().__init__()
-        self.username = username
-        # История пополнений баланса
-        self._history = {}
-        self._admin_id = self._id
-    
-    def show_history(self):
-        return self._history
 
-    def make_decision(self, request):
-        amount = request.get("amount", 0)
-        # Модерация пополнения баланса от пользователя
-        if amount > 0:
-            return {"status": "approved", "message": "Запрос одобрен"}
-        else:
-            return {"status": "denied", "message": "Запрос отклонен"}
+    admin_id: int = Field(default=None, primary_key=True)
+    username: str
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    history: Optional[str] = Field(default="{}")
+
+    def get_history(self) -> dict:
+        if self.history:
+            try:
+                return json.loads(self.history)
+            except:
+                return {}
+        return {}
     
-    def add_to_history(self, user_id, amount):
-        # Добавляем запись в историю пополнений
-        if user_id not in self._history:
-            self._history[user_id] = []
-        self._history[user_id].append(amount)
-
-    def add_balance_to_user(self, user_id, amount):
-        # Пополнение баланса пользователя администратором
-        result = user.add_balance(amount, self)
-        if result["status"] == "success":
-            self.add_to_history(user_id, amount)
-        return result
-
-     def view_all_transactions(self):
-        # Просмотр всех транзакций всех пользователей
+    def add_to_history(self, user_id: int, amount: float, description: str = ""):
+        history_dict = self.get_history()
+        
+        user_key = str(user_id)
+        if user_key not in history_dict:
+            history_dict[user_key] = []
+        
+        history_dict[user_key].append({
+            "amount": amount,
+            "description": description,
+            "timestamp": datetime.now().isoformat()
+        })
+        self.history = json.dumps(history_dict, default=str)
