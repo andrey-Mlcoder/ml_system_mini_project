@@ -17,20 +17,28 @@ def get_transactions_by_balance_id(balance_id: int, session: Session) -> List[Tr
     transaction_history = session.query(Transaction).filter(Transaction.balance_id == balance_id).all()
     return transaction_history
 
-def spend(balance_id: int, amount: float, session: Session) -> Optional[Balance]:
+def spend(user_id: int, amount: float, session: Session) -> Optional[Balance]:
    
-    balance = session.query(Balance).filter(Balance.balance_id == balance_id).first()
+    balance = get_balance_by_user_id(user_id, session)
     if balance and balance.amount >= amount:
         balance.amount -= amount
+        transaction = Transaction(
+                balance_id=balance.balance_id,
+                amount=-amount)
+        session.add(transaction)
         session.commit()
         return balance
     return None
 
-def deposit(balance_id: int, amount: float, session: Session) -> Optional[Balance]:
+def deposit(user_id: int, amount: float, session: Session) -> Optional[Balance]:
    
-    balance = session.query(Balance).filter(Balance.balance_id == balance_id).first()
+    balance = get_balance_by_user_id(user_id, session)
     if balance:
         balance.amount += amount
+        transaction = Transaction(
+                balance_id=balance.balance_id,
+                amount=amount)
+        session.add(transaction)
         session.commit()
         return balance
     return None

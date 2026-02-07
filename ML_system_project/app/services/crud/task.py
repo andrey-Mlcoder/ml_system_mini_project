@@ -6,6 +6,10 @@ from models.transaction import Transaction
 from sqlmodel import Session, select
 from sqlalchemy.orm import selectinload
 from typing import Optional
+import logging
+from fastapi import HTTPException, status
+
+logger = logging.getLogger(__name__)
 
 def get_task_by_id(task_id: int, session: Session) -> Optional[Task]:
  
@@ -34,7 +38,10 @@ def execute(task_id: int, input_data: str, session: Session) -> dict:
             return {"status": "failure", "message": "Задача не найдена"}
 
         if not task.validate_input(input_data):
-            return {"status": "failure", "message": "Некорректные входные данные"}
+            logger.error("Balance error")
+            raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid data")
 
         from services.crud.model import predict
         response = predict(task.model_id, input_data, session)
@@ -53,22 +60,29 @@ def execute(task_id: int, input_data: str, session: Session) -> dict:
         session.rollback()
         raise ValueError(f"Ошибка выполнения задачи: {str(e)}")
         
-def create_task(user_id: int, model_id: int, input_data: str, cost: float, description: Optional[str], session: Session) -> Optional[Task]:
+def create_task(user_id: int, input_data: str, cost: float, description: Optional[str], session: Session) -> Optional[Task]:
     """
     Создает задачу для пользователя, проверяет баланс и исполняет задание.
     """
-    from services.crud.balance import spend 
+    from services.crud.balance import spend
+    from services.crud.model import get_all_models
+    
     user = session.query(User).filter(User.user_id == user_id).first()
-    model = session.query(ML_model).filter(ML_model.model_id == model_id).first()
-
     if not user:
         raise ValueError(f"Пользователь с ID {user_id} не найден")
-    
-    if not model:
-        raise ValueError(f"Модель с ID {model_id} не найдена")
+        
+    models = get_all_models(session)
+    if not models:
+        raise ValueError(f"Модели не найдены")
+
+    model = models[0]
+    model_id = model.model_id
 
     if user.balance.amount < cost:
-        return {"error": "Недостаточно средств на вашем балансе."}
+        logger.error("Balance error")
+        raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="There are not enough funds in your account. Please top up your balance")
 
     task = Task(
         user_id=user_id,
@@ -84,11 +98,7 @@ def create_task(user_id: int, model_id: int, input_data: str, cost: float, descr
         response = execute(task.task_id, input_data, session)
 
         if response["status"] == "success":
-            spend(user.balance.balance_id, cost, session)
-            transaction = Transaction(
-                balance_id=user.balance.balance_id,
-                amount=-cost)
-            session.add(transaction)
+            spend(user_id, cost, session)
         else:
             task.status = TaskStatus.FAILED
             return {"error": "Ошибка выполнения задачи"}

@@ -14,11 +14,12 @@ class User(SQLModel, table=True):
     user_id: Optional[int] = Field(default=None, primary_key=True)
     username: str = Field(index=True, unique=True)
     email: str = Field(unique=True, index=True)
-    password: str = Field(min_length=4)
-    balance: "Balance" = Relationship(back_populates="user",  
+    hash_password: str = Field(min_length=4)
+    balance: Optional["Balance"] = Relationship(back_populates="user",  
                         sa_relationship_kwargs={
                         "cascade": "all, delete-orphan",
-                        "lazy": "selectin"})
+                        "lazy": "selectin",
+                        "uselist": False})
     tasks: List["Task"] = Relationship(back_populates="user",
                         sa_relationship_kwargs={
                         "cascade": "all, delete-orphan",
@@ -28,6 +29,7 @@ class User(SQLModel, table=True):
     def get_info(self):
         #Просмотр информации о пользователе, в том числе о балансе
         balance_amount = self.balance.amount if self.balance else 0.0
-        return f"""username: {self.username}
-                    email: {self.email}
-                    balance: {balance_amount}"""
+        return {"user_id": self.user_id,
+                "username": self.username,
+                "email": self.email,
+                "balance": balance_amount}

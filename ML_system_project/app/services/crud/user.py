@@ -2,9 +2,10 @@ from models.user import User
 from models.task import Task
 from models.admin import Admin
 from models.balance import Balance
+from models.transaction import Transaction
 from sqlmodel import Session, select
 from sqlalchemy.orm import selectinload
-from typing import List, Optional
+from typing import List, Optional, Dict
 
 
 def get_all_users(session: Session) -> List[User]:
@@ -43,9 +44,19 @@ def get_user_by_email(email: str, session: Session) -> Optional[User]:
 def create_user(user: User, session: Session) -> User:
   
     try:
+        balance = Balance(
+            amount=0.0,
+            user_id=None )
+        user.balance = balance
         session.add(user)
         session.commit()
         session.refresh(user)
+
+        if user.balance:
+            user.balance.user_id = user.user_id
+            session.commit()
+            session.refresh(user)
+            
         return user
     except Exception as e:
         session.rollback()
@@ -54,20 +65,32 @@ def create_user(user: User, session: Session) -> User:
 def delete_user(user_id: int, session: Session) -> bool:
 
     try:
-        user = get_user_by_id(user_id, session)
-        if user:
-            session.delete(user)
-            session.commit()
-            return True
-        return False
+        user = session.query(User).filter(User.user_id == user_id).first()
+        if not user:
+            return False
+            
+        if user.balance:
+            transactions_deleted = session.query(Transaction).filter(
+                Transaction.balance_id == user.balance.balance_id
+            ).delete(synchronize_session=False)
+            session.delete(user.balance)
+
+        tasks_deleted = session.query(Task).filter(
+            Task.user_id == user_id
+        ).delete(synchronize_session=False)
+        
+        session.delete(user)
+        session.commit()
+        return True
+
     except Exception as e:
         session.rollback()
-        raise
+        raise ValueError(f"Ошибка при удалении пользователя: {str(e)}")
 
 def autorisation_user(email: str, password: str, session: Session) -> Optional[User]:
 
     user = get_user_by_email(email, session)
-    if user and user.password == password:
+    if user and user.hash_password == password:
         return user
     return None
 
@@ -80,10 +103,10 @@ def add_balance(user_id: int, amount: float, session: Session) -> Optional[Balan
         if decision["status"] == "approved":
            if user.balance:
                from services.crud.balance import deposit
-               return deposit(user.balance.balance_id, amount, session)
+               return deposit(user_id, amount, session)
     return None
             
-def get_user_history(user_id: int, session: Session):
+def get_user_history(user_id: int, session: Session) -> Optional[Dict]:
    
     user = session.query(User).filter(User.user_id == user_id).first()
     if user:
@@ -93,7 +116,7 @@ def get_user_history(user_id: int, session: Session):
             event = {"task_id": task.task_id,
                     "description": task.description,
                     "cost": task.cost,
-                    "created_at": task.created_at}
+                    "created_at": task.created_at.isoformat()}
             history.append(event)
         return history
     return None
