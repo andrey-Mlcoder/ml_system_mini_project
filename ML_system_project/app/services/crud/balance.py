@@ -1,4 +1,5 @@
 from models.balance import Balance
+from models.user import User
 from models.transaction import Transaction
 from sqlmodel import Session, select
 from typing import List, Optional
@@ -42,3 +43,17 @@ def deposit(user_id: int, amount: float, session: Session) -> Optional[Balance]:
         session.commit()
         return balance
     return None
+
+def refund(user_id: int, amount: float, session: Session) -> Optional[Balance]:
+
+    user = session.query(User).filter(User.user_id == user_id).first()
+    if not user:
+        raise ValueError(f"Пользователь с ID {user_id} не найден")
+
+    balance.amount += amount
+    transaction = Transaction(
+        balance_id=balance.balance_id,
+        amount=amount)
+    session.add(transaction)
+    session.commit()
+    return balance

@@ -64,7 +64,7 @@ def create_task(user_id: int, input_data: str, cost: float, description: Optiona
     """
     Создает задачу для пользователя, проверяет баланс и исполняет задание.
     """
-    from services.crud.balance import spend
+    from services.crud.balance import spend, refund
     from services.crud.model import get_all_models
     
     user = session.query(User).filter(User.user_id == user_id).first()
@@ -84,6 +84,8 @@ def create_task(user_id: int, input_data: str, cost: float, description: Optiona
         status_code=status.HTTP_400_BAD_REQUEST,
         detail="There are not enough funds in your account. Please top up your balance")
 
+    spend(user_id, cost, session)
+
     task = Task(
         user_id=user_id,
         model_id=model_id,
@@ -98,14 +100,15 @@ def create_task(user_id: int, input_data: str, cost: float, description: Optiona
         response = execute(task.task_id, input_data, session)
 
         if response["status"] == "success":
-            spend(user_id, cost, session)
-        else:
-            task.status = TaskStatus.FAILED
-            return {"error": "Ошибка выполнения задачи"}
+            session.commit()
+            session.refresh(task)
+            return task
 
-        session.commit()
-        session.refresh(task)
-        return task
+        else:
+            refund(user_id, cost, session)
+            task.status = TaskStatus.FAILED
+            session.commit()
+            return None
 
     except Exception as e:
         session.rollback()
