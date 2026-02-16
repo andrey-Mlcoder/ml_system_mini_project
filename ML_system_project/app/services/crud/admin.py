@@ -1,9 +1,7 @@
 from models.user import User
-from datetime import datetime
 from models.transaction import Transaction
 from models.admin import Admin
 from sqlmodel import Session, select
-from sqlalchemy.orm import selectinload
 from typing import List, Optional
 
 def get_all_transactions(session: Session) -> List[Transaction]:

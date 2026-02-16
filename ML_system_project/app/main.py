@@ -2,10 +2,7 @@ from database.config import get_settings
 from database.database import get_session, init_db, get_database_engine
 from services.crud.user import get_all_users
 from services.crud.model import get_all_models
-from sqlmodel import Session
-from models.balance import Balance
-from models.user import User
-
+from sqlalchemy.orm import Session
 
 if __name__ == "__main__":
     settings = get_settings()

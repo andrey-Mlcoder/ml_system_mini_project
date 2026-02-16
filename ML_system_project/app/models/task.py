@@ -2,6 +2,8 @@ from enum import Enum
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional, ClassVar, Dict
 from sqlmodel import SQLModel, Field, Relationship
+from pydantic import BaseModel
+import uuid
 
 if TYPE_CHECKING:
     from models.model import ML_model
@@ -21,14 +23,16 @@ class Task(SQLModel, table=True):
 
     "Задача для предсказания модели"
 
-    task_id: int = Field(default=None, primary_key=True)
+    task_id: str = Field(default_factory=lambda: str(uuid.uuid4()),
+                                     primary_key=True)
     description: Optional[str] = None
     input_data: str
     output_data: Optional[str] = None
-    cost: float
+    cost: float = Field(default=10.0)
     user_id: int = Field(foreign_key="user.user_id")
     model_id: int = Field(foreign_key="ml_model.model_id")
     created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
     user: Optional["User"] = Relationship(back_populates="tasks")
     model: Optional["ML_model"] = Relationship(back_populates="tasks")
     status: TaskStatus = TaskStatus.PROCESSING
@@ -40,3 +44,14 @@ class Task(SQLModel, table=True):
         if input_data in self.valid_images.keys():
             return True
         return False
+
+
+class TaskDTO(BaseModel):
+    task_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    input_data: str
+    status: TaskStatus = TaskStatus.PROCESSING
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    model: str= Field(default='EasyOcr')
+
+    class Config:
+        use_enum_values = True

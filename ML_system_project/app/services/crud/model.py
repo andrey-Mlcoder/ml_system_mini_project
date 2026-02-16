@@ -26,6 +26,15 @@ def create_model(name: str, model_type: str = "ocr", languages: List[str] = None
         session.refresh(model)
     return model
 
+def choose_model(session: Session) -> ML_model:
+    """
+    Возвращает первую доступную модель из базы данных.
+    """
+    first_model = session.query(ML_model).first()
+    if not first_model:
+        raise ValueError("Нет доступных моделей для обработки задачи.")
+    return first_model
+
 def predict(model_id: int, input_data: str, session: Session) -> dict:
     
     "Выполнить предсказание"

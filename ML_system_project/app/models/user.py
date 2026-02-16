@@ -14,7 +14,7 @@ class User(SQLModel, table=True):
     user_id: Optional[int] = Field(default=None, primary_key=True)
     username: str = Field(index=True, unique=True)
     email: str = Field(unique=True, index=True)
-    hash_password: str = Field(min_length=4)
+    password: str
     balance: Optional["Balance"] = Relationship(back_populates="user",  
                         sa_relationship_kwargs={
                         "cascade": "all, delete-orphan",

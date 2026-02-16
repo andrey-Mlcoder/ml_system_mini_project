@@ -1,0 +1,17 @@
+sqlalchemy
+asyncpg
+psycopg[binary]>=3.1.0
+alembic
+pydantic==2.5.0
+pydantic-settings==2.1.0
+sqlmodel
+starlette
+fastapi
+uvicorn
+pika
+passlib
+python-jose
+Jinja2
+python-multipart
+pillow
+easyocr

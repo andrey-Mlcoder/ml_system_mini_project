@@ -1,16 +1,18 @@
 from sqlmodel import SQLModel, Field, Relationship
 from typing import Optional, List, TYPE_CHECKING
 import json
+from pydantic import ConfigDict
 
 if TYPE_CHECKING:
     from models.task import Task
 
 
 class ML_model(SQLModel, table=True):
+    model_config = ConfigDict(protected_namespaces=())
 
     "ML модель для предсказаний"
     model_id: Optional[int] = Field(default=None, primary_key=True)
-    name: str = Field(index=True)
+    name: str = Field(default="EasyOcr", index=True)
     version: str = Field(default="1.0.0")
     description: Optional[str] = None
     model_type: str = Field(default="ocr")

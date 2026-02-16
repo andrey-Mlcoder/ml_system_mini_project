@@ -90,7 +90,7 @@ def delete_user(user_id: int, session: Session) -> bool:
 def autorisation_user(email: str, password: str, session: Session) -> Optional[User]:
 
     user = get_user_by_email(email, session)
-    if user and user.hash_password == password:
+    if user and user.password == password:
         return user
     return None
 
