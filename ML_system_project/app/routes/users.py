@@ -42,7 +42,7 @@ async def signup(user: User, session=Depends(get_session)) -> Dict[str, str]:
     try:
         user_exist = UserService.get_user_by_email(user.email, session)
         if user_exist:
-            logger.warning(f"Signup attempt with existing email: {data.email}")
+            logger.warning(f"Signup attempt with existing email: {user.email}")
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="User with this email already exists")

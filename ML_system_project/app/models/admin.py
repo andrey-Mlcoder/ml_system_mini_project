@@ -8,7 +8,7 @@ class Admin(SQLModel, table=True):
     "Класс Администратор"
 
     admin_id: int = Field(default=None, primary_key=True)
-    username: str
+    username: str = Field(index=True, unique=True)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     history: Optional[str] = Field(default="{}")
 

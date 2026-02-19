@@ -9,6 +9,7 @@ import multiprocessing
 import time
 from sqlmodel import select
 import random
+import numpy as np
 
 import sys
 import os
@@ -116,7 +117,8 @@ def process_task(worker_id, task_json):
             new_size = tuple(int(dim * ratio) for dim in image.size)
             image = image.resize(new_size, Image.Resampling.LANCZOS)
         reader = init_reader(worker_id)
-        results = reader.readtext(image)
+        image_np = np.array(image)
+        results = reader.readtext(image_np)
         extracted_text = ' '.join([res[1] for res in results]).strip()
 
         session = next(get_session())
@@ -170,12 +172,12 @@ def consumer_loop(worker_id):
     reader = init_reader(worker_id)
 
     connection_params = pika.ConnectionParameters(
-        host='rabbitmq',  # Замените на адрес вашего RabbitMQ сервера
-        port=5672,  # Порт по умолчанию для RabbitMQ
+        host=settings.RMQ_HOST,  # Замените на адрес вашего RabbitMQ сервера
+        port=settings.RMQ_PORT,  # Порт по умолчанию для RabbitMQ
         virtual_host='/',  # Виртуальный хост (обычно '/')
         credentials=pika.PlainCredentials(
-            username='rmuser',  # Имя пользователя по умолчанию
-            password='rmpassword'  # Пароль по умолчанию
+            username=settings.RMQ_USER,  # Имя пользователя по умолчанию
+            password=settings.RMQ_PASS  # Пароль по умолчанию
         ),
         heartbeat=60,
         blocked_connection_timeout=2

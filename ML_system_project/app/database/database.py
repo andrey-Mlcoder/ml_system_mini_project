@@ -54,6 +54,11 @@ def init_db(drop_all: bool = False) -> None:
                 session.commit()
                 print("Created default model")
 
+            from services.crud.admin import create_test_admin
+            create_test_admin(session)
+
+            print("TEST ADMIN CREATED SUCCESSFULLY")
+
     
     except Exception as e:
         raise

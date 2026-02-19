@@ -8,6 +8,7 @@ if TYPE_CHECKING:
 
 
 class ML_model(SQLModel, table=True):
+
     model_config = ConfigDict(protected_namespaces=())
 
     "ML модель для предсказаний"

@@ -1,15 +1,18 @@
 import pika
 from sqlmodel import Session
 from models.task import TaskDTO, Task
+from database.config import get_settings
+
+settings = get_settings()
 
 # Параметры подключения
 connection_params = pika.ConnectionParameters(
-    host='rabbitmq',  # Замените на адрес вашего RabbitMQ сервера
-    port=5672,          # Порт по умолчанию для RabbitMQ
+    host=settings.RMQ_HOST,  # Замените на адрес вашего RabbitMQ сервера
+    port=settings.RMQ_PORT,          # Порт по умолчанию для RabbitMQ
     virtual_host='/',   # Виртуальный хост (обычно '/')
     credentials=pika.PlainCredentials(
-        username='rmuser',  # Имя пользователя по умолчанию
-        password='rmpassword'   # Пароль по умолчанию
+        username=settings.RMQ_USER,  # Имя пользователя по умолчанию
+        password=settings.RMQ_PASS   # Пароль по умолчанию
     ),
     heartbeat=60,
     blocked_connection_timeout=2

@@ -5,6 +5,7 @@ from routes.users import users_router
 from routes.balance import balance_router
 from routes.auth import auth_router
 from routes.predict import predict_router
+from routes.admin import admin_router
 from database.database import init_db
 from database.config import get_settings
 import uvicorn
@@ -44,6 +45,7 @@ def create_application() -> FastAPI:
     app.include_router(auth_router, prefix='/api/auth', tags=['Auth'])
     app.include_router(balance_router, prefix='/api/balance', tags=['Balance'])
     app.include_router(predict_router, prefix='/api/predict', tags=['Predict'])
+    app.include_router(admin_router, prefix='/api/admin', tags=['Admin'])
 
     return app
 

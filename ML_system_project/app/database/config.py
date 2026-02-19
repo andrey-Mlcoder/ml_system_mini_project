@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     DEBUG: Optional[bool] = None
     API_VERSION: Optional[str] = None
     APP_DESCRIPTION: Optional[str] = None
+
+    # RabbitMQ settings
+    RMQ_HOST: Optional[str] = None
+    RMQ_PORT: Optional[int] = None
+    RMQ_USER: Optional[str] = None
+    RMQ_PASS: Optional[str] = None
     
     @property
     def DATABASE_URL_asyncpg(self):
@@ -29,7 +35,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
-        case_sensitive=True
+        case_sensitive=True,
+        extra='ignore'
     )
     
     def validate(self) -> None:

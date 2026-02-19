@@ -14,8 +14,9 @@ RUN apt-get update && apt-get install -y \
 
 COPY requirements.txt /app/
 
-RUN pip install --upgrade pip && pip install --no-cache-dir -r /app/requirements.txt
+RUN pip install --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir -r /app/requirements.txt
 
-EXPOSE 8080
+EXPOSE 8080 7860
 
-CMD ["python", "api.py"]
+CMD python api.py & python gradio_app.py
