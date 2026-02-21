@@ -35,8 +35,18 @@ async def upload_image(file: UploadFile = File(...),
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="User not found"
             )
+        if not file.content_type.startswith('image/'):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="File must be an image"
+            )
 
         contents = await file.read()
+        if len(contents) == 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="File is empty"
+            )
         encoded_image = base64.b64encode(contents).decode("utf-8")
 
         task = TaskService.create_database_task(user.user_id, encoded_image, cost, description, session)

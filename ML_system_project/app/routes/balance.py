@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 balance_router = APIRouter()
 
-@balance_router.get('/current_balance/',
+@balance_router.get('/current_balance',
     response_model=Dict[str, str],
     status_code=status.HTTP_200_OK,
     summary="Current user balance"
@@ -45,7 +45,7 @@ async def current_balance(token: str = Depends(authenticate),
     status_code=status.HTTP_200_OK,
     summary="Add credits to user balance")
 async def add_balance(token: str = Depends(authenticate),
-    amount: float = Query(..., description="Amount to add"),
+    amount: float = Query(..., description="Amount to add", gt=0),
     session=Depends(get_session)
 ) -> Dict[str, str]:
     try:
@@ -94,7 +94,7 @@ async def spend_balance(token: str = Depends(authenticate),
         else:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Insufficient funds or user not found")
+                detail="Insufficient funds")
         
     except Exception as e:
         logger.error(f"Balance error: {str(e)}")
