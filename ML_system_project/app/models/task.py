@@ -20,7 +20,7 @@ class TaskStatus(Enum):
 
 
 class Task(SQLModel, table=True):
-
+    __mapper_args__ = {"confirm_deleted_rows": False}
     "Задача для предсказания модели"
 
     task_id: str = Field(default_factory=lambda: str(uuid.uuid4()),

@@ -12,7 +12,10 @@ services:
     volumes:
       - ./app:/app
     depends_on:
-      - db
+      db:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
     networks:
       - ml-network
     healthcheck:
@@ -34,8 +37,10 @@ services:
     environment:
       - PYTHONPATH=/app_app:/app
     depends_on:
-      - db
-      - rabbitmq
+      db:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
     networks:
       - ml-network
   web:

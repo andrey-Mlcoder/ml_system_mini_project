@@ -7,6 +7,7 @@ if TYPE_CHECKING:
 
 
 class Balance(SQLModel, table=True):
+    __mapper_args__ = {"confirm_deleted_rows": False}
 
     "Класс баланс пользователя"
     balance_id: int = Field(default=None, primary_key=True)

@@ -25,14 +25,14 @@ def make_decision(request: dict, session: Session) -> dict:
         return {"status": "denied", "message": "Запрос отклонен"}
     
 def add_to_history(admin_id: int, user_id: int, amount: float, session: Session):
-    admin = session.query(Admin).filter(Admin.admin_id == admin_id).first()
+    admin = session.get(Admin, admin_id)
     if admin:
         admin.add_to_history(user_id, amount, f"Добавление баланса через админа {admin_id}")
         session.commit()
         
 def add_balance_to_user(admin_id: int, user_id: int, amount: float, session: Session) -> Optional[User]:
     
-    user = session.query(User).filter(User.user_id == user_id).first()
+    user = session.get(User, user_id)
     if user:
             user.balance.amount += amount
             session.commit()

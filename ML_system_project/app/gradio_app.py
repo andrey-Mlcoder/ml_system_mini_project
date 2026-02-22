@@ -59,10 +59,17 @@ def make_request(
                     params=params,
                     timeout=10
                 )
+        elif method.upper() == "DELETE":
+            response = requests.delete(
+                url,
+                headers=headers,
+                params=params,
+                timeout=10
+            )
         else:
             return False, f"Unsupported method: {method}"
 
-        if response.status_code in [200, 201]:
+        if response.status_code in [200, 201, 204]:
             return True, response.json()
         else:
             try:
@@ -81,17 +88,16 @@ def make_request(
 
 def login(username: str, password: str, session_state):
     """Авторизация через /api/users/signin"""
-    print(f"\n🔐 LOGIN ATTEMPT: {username}")
-    print(f"📦 Initial session_state: {dict(session_state)}")
+
     if not username or not password:
-        return "❌ Введите email и пароль", session_state
+        return "❌ Введите email и пароль", session_state, gr.update(visible=False)
 
     login_data = {
         "username": username,
         "password": password
     }
 
-    success, result = make_request("POST", "/users/signin", json_data=None, form_data=login_data)
+    success, result = make_request("POST", "/users/signin", form_data=login_data)
 
     if success:
         token = result.get("access_token")
@@ -109,9 +115,10 @@ def login(username: str, password: str, session_state):
                 admin_success, admin_check = make_request("GET", "/admin/check", token=token)
                 if admin_success:
                     session_state["is_admin"] = admin_check.get("is_admin", False)
-                return f"✅ Добро пожаловать, {profile.get('username', username)}!", session_state
-            return "✅ Вход выполнен!", session_state
-    return f"❌ Ошибка: {result}", session_state
+                return f"✅ Добро пожаловать, {profile.get('username', username)}!", session_state, gr.update(
+                    visible=True)
+            return "✅ Вход выполнен!", session_state, gr.update(visible=True)
+    return f"❌ Ошибка: {result}", session_state, gr.update(visible=False)
 
 
 def register(username: str, email: str, password: str, session_state):
@@ -136,7 +143,7 @@ def register(username: str, email: str, password: str, session_state):
 def logout(session_state):
     """Выход из системы"""
     session_state.clear()
-    return "👋 Вы вышли из системы", session_state
+    return "👋 Вы вышли из системы", session_state, gr.update(visible=False)
 
 
 def get_balance(session_state):
@@ -278,6 +285,31 @@ def get_profile(session_state):
         return f"❌ Ошибка: {result}"
 
 
+def delete_my_account(session_state):
+    """Удаление собственного аккаунта пользователем"""
+    if not session_state.get("token"):
+        return "❌ Сначала войдите в систему", session_state
+
+    user_id = session_state.get("profile", {}).get("user_id")
+    if not user_id:
+        return "❌ Не удалось определить ID пользователя", session_state
+
+    user_id_int = int(user_id)
+    success, result = make_request(
+        "DELETE",
+        f"/users/profile?user_id={user_id_int}",
+        token=session_state["token"]
+    )
+    if success:
+        session_state.clear()
+        return "✅ Ваш аккаунт успешно удален. До свидания!", session_state
+    else:
+        error_msg = result
+        if isinstance(result, dict) and "detail" in result:
+            error_msg = result["detail"]
+        return f"❌ Ошибка при удалении аккаунта: {error_msg}", session_state
+
+
 # Функции админа
 
 def get_all_users_admin(session_state):
@@ -415,6 +447,64 @@ def get_admin_history(session_state):
         return f"❌ Ошибка: {result}"
 
 
+def admin_delete_user(user_id: float, session_state):
+    """Удаление пользователя администратором"""
+    if not session_state.get("token"):
+        return "❌ Сначала войдите в систему"
+
+    if not user_id or user_id <= 0:
+        return "❌ Введите корректный ID пользователя"
+
+    user_id_int = int(user_id)
+    success, result = make_request(
+        "DELETE",
+        f"/admin/users/{user_id_int}",
+        token=session_state["token"]
+    )
+
+    if success:
+        return f"✅ Пользователь ID {user_id_int} успешно удален администратором!"
+    else:
+        error_msg = result
+        if isinstance(result, dict) and "detail" in result:
+            error_msg = result["detail"]
+        return f"❌ Ошибка: {error_msg}"
+
+
+# Информация о пользователе
+user_info = gr.HTML("""
+<div style="text-align: center; padding: 10px; background-color: #f0f0f0; border-radius: 5px;">
+        <p>👤 Статус: Не авторизован</p>
+</div>
+""")
+
+def update_user_info(session_state):
+    if session_state.get("profile"):
+        username = session_state["profile"].get("username", "Unknown")
+        is_admin = session_state.get("is_admin", False)
+        admin_badge = " 👑 (Администратор)" if is_admin else ""
+        return f"""
+        <div style="text-align: center; padding: 10px; background-color: #e3f2fd; border-radius: 5px;">
+            <p>👤 Пользователь: {username}{admin_badge}</p>
+        </div>
+        """
+    else:
+        return """
+        <div style="text-align: center; padding: 10px; background-color: #f0f0f0; border-radius: 5px;">
+            <p>👤 Статус: Не авторизован</p>
+        </div>
+        """
+
+def update_admin_visibility(session_state):
+    """Обновляет видимость админского контента"""
+    is_admin = session_state.get("is_admin", False)
+    print(f"👑 Updating admin visibility: {is_admin}")
+    return [
+        gr.update(visible=is_admin),  # admin_content
+        gr.update(visible=not is_admin)  # non_admin_msg
+    ]
+
+
 # Интерфейс Gradio
 
 custom_css = """
@@ -507,9 +597,34 @@ with gr.Blocks(theme=gr.themes.Soft(), css=custom_css) as demo:
 
         # Вкладка 5 - Профиль
         with gr.TabItem("👤 Профиль"):
-            profile_btn = gr.Button("Показать профиль")
-            profile_output = gr.Textbox(label="Информация", lines=5)
+            profile_btn = gr.Button("👤 Показать профиль", variant="primary")
+            profile_output = gr.Textbox(label="Информация о профиле", lines=6)
+            with gr.Row():
+                with gr.Column():
+                    delete_account_btn = gr.Button(
+                        "🗑️ Удалить аккаунт",
+                        variant="stop",
+                        visible=False
+                    )
+
+                    delete_account_output = gr.Textbox(label="Результат удаления", lines=2)
+
             profile_btn.click(get_profile, [session_state], [profile_output])
+
+            # Удаление аккаунта
+            delete_account_btn.click(
+                delete_my_account,
+                [session_state],
+                [delete_account_output, session_state]
+            ).then(
+                update_user_info,
+                [session_state],
+                [user_info]
+            ).then(
+                lambda: gr.update(visible=False),
+                None,
+                delete_account_btn
+            )
 
         # Вкладка 6 - Панель админа
         with gr.TabItem("👑 Админ панель") as admin_tab:
@@ -548,6 +663,37 @@ with gr.Blocks(theme=gr.themes.Soft(), css=custom_css) as demo:
                         admin_hist_output = gr.Textbox(label="История действий", lines=20)
                         get_admin_hist_btn.click(get_admin_history, [session_state], [admin_hist_output])
 
+                   # Подвкладка 5: Удалить пользователя
+                    with gr.TabItem("🗑️ Удалить пользователя"):
+                        with gr.Row():
+                            with gr.Column():
+                                admin_delete_user_id = gr.Number(
+                                    label="ID пользователя для удаления",
+                                    value=1,
+                                    minimum=1
+                                )
+                                admin_delete_btn = gr.Button(
+                                    "🗑️ Удалить пользователя",
+                                    variant="stop"
+                                )
+                            with gr.Column():
+                                admin_delete_output = gr.Textbox(
+                                    label="Результат",
+                                    lines=4
+                                )
+
+                        admin_delete_btn.click(
+                            admin_delete_user,
+                            [admin_delete_user_id, session_state],
+                            [admin_delete_output]
+                        )
+
+                        gr.Markdown("""
+                        ⚠️ **Внимание!** Удаление пользователя необратимо.
+                        Все задачи и транзакции пользователя также будут удалены.
+                        Это действие может выполнить только администратор.
+                        """)
+
             # Сообщение для не-админов (видно по умолчанию)
             non_admin_msg = gr.Column(visible=True)
             with non_admin_msg:
@@ -563,38 +709,11 @@ with gr.Blocks(theme=gr.themes.Soft(), css=custom_css) as demo:
     </div>
     """)
 
-    def update_user_info(session_state):
-        if session_state.get("profile"):
-            username = session_state["profile"].get("username", "Unknown")
-            is_admin = session_state.get("is_admin", False)
-            admin_badge = " 👑 (Администратор)" if is_admin else ""
-            return f"""
-            <div style="text-align: center; padding: 10px; background-color: #e3f2fd; border-radius: 5px;">
-                <p>👤 Пользователь: {username}{admin_badge}</p>
-            </div>
-            """
-        else:
-            return """
-            <div style="text-align: center; padding: 10px; background-color: #f0f0f0; border-radius: 5px;">
-                <p>👤 Статус: Не авторизован</p>
-            </div>
-            """
-
-    def update_admin_visibility(session_state):
-        """Обновляет видимость админского контента"""
-        is_admin = session_state.get("is_admin", False)
-        print(f"👑 Updating admin visibility: {is_admin}")
-        return [
-            gr.update(visible=is_admin),  # admin_content
-            gr.update(visible=not is_admin)  # non_admin_msg
-        ]
-
-
     # Кнопка входа
     login_btn.click(
         login,
         [login_email, login_pass, session_state],
-        [auth_output, session_state]
+        [auth_output, session_state, delete_account_btn]
     ).then(
         update_user_info,
         [session_state],
@@ -609,7 +728,7 @@ with gr.Blocks(theme=gr.themes.Soft(), css=custom_css) as demo:
     logout_btn.click(
         logout,
         [session_state],
-        [auth_output, session_state]
+        [auth_output, session_state, delete_account_btn]
     ).then(
         update_user_info,
         [session_state],

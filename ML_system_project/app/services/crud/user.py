@@ -3,7 +3,7 @@ from models.task import Task
 from models.admin import Admin
 from models.balance import Balance
 from models.transaction import Transaction
-from sqlmodel import Session, select
+from sqlmodel import Session, select, delete
 from sqlalchemy.orm import selectinload
 from typing import List, Optional, Dict
 
@@ -65,19 +65,17 @@ def create_user(user: User, session: Session) -> User:
 def delete_user(user_id: int, session: Session) -> bool:
 
     try:
-        user = session.query(User).filter(User.user_id == user_id).first()
+        user = session.get(User, user_id)
         if not user:
             return False
             
         if user.balance:
-            transactions_deleted = session.query(Transaction).filter(
-                Transaction.balance_id == user.balance.balance_id
-            ).delete(synchronize_session=False)
+            stmt = delete(Transaction).where(Transaction.balance_id == user.balance.balance_id)
+            session.execute(stmt)
             session.delete(user.balance)
 
-        tasks_deleted = session.query(Task).filter(
-            Task.user_id == user_id
-        ).delete(synchronize_session=False)
+        stmt = delete(Task).where(Task.user_id == user_id)
+        session.execute(stmt)
         
         session.delete(user)
         session.commit()
@@ -96,7 +94,7 @@ def autorisation_user(email: str, password: str, session: Session) -> Optional[U
 
 def add_balance(user_id: int, amount: float, session: Session) -> Optional[Balance]:
     
-    user = session.query(User).filter(User.user_id == user_id).first()
+    user = session.get(User, user_id)
     if user:
         from services.crud.admin import make_decision
         decision = make_decision({"amount": amount}, session)
@@ -108,9 +106,10 @@ def add_balance(user_id: int, amount: float, session: Session) -> Optional[Balan
             
 def get_user_history(user_id: int, session: Session) -> Optional[Dict]:
    
-    user = session.query(User).filter(User.user_id == user_id).first()
+    user = session.get(User, user_id)
     if user:
-        tasks = session.query(Task).filter(Task.user_id == user_id).order_by(Task.created_at.desc()).all()
+        statement = select(Task).where(Task.user_id == user_id).order_by(Task.created_at.desc())
+        tasks = session.exec(statement).all()
         history = []
         for task in tasks:
             event = {"task_id": task.task_id,

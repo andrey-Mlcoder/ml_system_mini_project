@@ -35,27 +35,6 @@ def choose_model(session: Session) -> ML_model:
         raise ValueError("Нет доступных моделей для обработки задачи.")
     return first_model
 
-def predict(model_id: int, input_data: str, session: Session) -> dict:
-    
-    "Выполнить предсказание"
-    
-    model = session.query(ML_model).filter(ML_model.model_id == model_id).first()
-    if not model:
-        return {"status": "error", "message": "Модель не найдена"}
-    
-    try:
-        result = f"Предсказание для модели {model.name}: обработано '{input_data}'"
-        model.total_predictions += 1
-        model.successful_predictions += 1 
-        session.commit()
-        
-        return {"status": "success", "result": result}
-        
-    except Exception as e:
-        model.total_predictions += 1
-        session.commit()
-        return {"status": "error", "message": f"Ошибка: {str(e)}"}
-
 def get_model_stats(model_id: int, session: Session) -> Optional[dict]:
     """Получить статистику модели"""
     model = get_model_by_id(model_id, session)

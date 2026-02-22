@@ -235,3 +235,36 @@ async def get_admin_history(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error retrieving admin history"
         )
+
+
+@admin_router.delete('/users/{user_id}')
+async def admin_delete_user(
+        user_id: int,
+        admin: Admin = Depends(check_admin),
+        session=Depends(get_session)
+) -> Dict[str, Any]:
+    """
+    Удаление пользователя администратором
+    """
+    try:
+        from services.crud.user import delete_user
+        result = delete_user(user_id, session)
+
+        if result:
+            return {
+                "success": True,
+                "message": f"User {user_id} has been deleted by admin"
+            }
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found"
+            )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error deleting user: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error deleting user"
+        )
